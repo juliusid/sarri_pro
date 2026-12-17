@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
+import 'package:sarri_ride/features/settings/services/account_deletion.dart';
 import 'package:sarri_ride/utils/constants/colors.dart';
 import 'package:sarri_ride/utils/constants/sizes.dart';
 import 'package:sarri_ride/utils/helpers/helper_functions.dart';
@@ -598,59 +600,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
   }
 
   void _deleteAccount() {
-    final dark = THelperFunctions.isDarkMode(context);
-    
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(
-              Iconsax.warning_2,
-              color: TColors.error,
-              size: TSizes.iconMd,
-            ),
-            const SizedBox(width: TSizes.spaceBtwItems),
-            const Text('Delete Account'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Are you sure you want to permanently delete your account?',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: TSizes.spaceBtwItems),
-            Text(
-              'This action cannot be undone. All your data will be permanently deleted.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: dark ? TColors.lightGrey : TColors.darkGrey,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              THelperFunctions.showSnackBar('Account deletion coming soon!');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: TColors.error,
-              foregroundColor: TColors.white,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+    final isDriver = GetStorage().read('user_role') == 'driver';
+    AccountDeletion.start(context, isDriver: isDriver);
   }
 } 

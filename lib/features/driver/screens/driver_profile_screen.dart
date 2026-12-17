@@ -8,6 +8,7 @@ import 'package:sarri_ride/utils/helpers/helper_functions.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:sarri_ride/utils/theme/theme_controller.dart';
 import 'package:sarri_ride/features/settings/controllers/settings_controller.dart';
+import 'package:sarri_ride/features/settings/services/account_deletion.dart';
 import 'bank_details_screen.dart';
 
 class DriverProfileScreen extends StatelessWidget {
@@ -91,6 +92,20 @@ class DriverProfileScreen extends StatelessWidget {
                 ),
               ),
             ),
+
+            // DELETE ACCOUNT (Google Play account deletion rule)
+            const SizedBox(height: TSizes.sm),
+            Center(
+              child: TextButton.icon(
+                onPressed: () => AccountDeletion.start(context, isDriver: true),
+                icon: Icon(Iconsax.trash, color: TColors.error, size: 18),
+                label: Text(
+                  'Delete account',
+                  style: TextStyle(color: TColors.error),
+                ),
+              ),
+            ),
+            const SizedBox(height: TSizes.spaceBtwSections),
           ],
         ),
       ),
