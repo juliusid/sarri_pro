@@ -28,6 +28,8 @@ import 'package:sarri_ride/features/ride/widgets/pickup_location_modal.dart';
 import 'package:sarri_ride/features/ride/widgets/no_drivers_available_widget.dart';
 import 'package:sarri_ride/features/package_delivery/controllers/package_delivery_controller.dart';
 import 'package:sarri_ride/features/package_delivery/services/package_delivery_service.dart';
+import 'package:sarri_ride/features/package_delivery/screens/package_order_screen.dart';
+import 'package:sarri_ride/features/payment/screens/paystack_webview_screen.dart';
 import 'package:sarri_ride/features/ride/controllers/drawer_controller.dart';
 import 'package:sarri_ride/features/authentication/screens/phone_verification/phone_number_screen.dart';
 import 'package:sarri_ride/features/payment/controllers/payment_controller.dart';
@@ -1684,6 +1686,12 @@ class RideController extends GetxController with GetTickerProviderStateMixin, Wi
           return;
         }
 
+        // Partner network: pay when booking, then follow the order.
+        if (packageDeliveryController.usesNetwork) {
+          await _bookNetworkPackage(packageDeliveryController);
+          return;
+        }
+
         final packageRequest = packageDeliveryController.buildBookPackageRequest(
           currentLocationName: pickupName.value,
           destinationName: destinationName.value,
@@ -2199,7 +2207,18 @@ class RideController extends GetxController with GetTickerProviderStateMixin, Wi
       return;
     }
 
+    final pkgCtrl = Get.find<PackageDeliveryController>();
+    // Network prices depend on the package, so its details come first.
+    if (!pkgCtrl.validateOrShowErrors()) return;
+
     THelperFunctions.showSnackBar('Calculating package fares...');
+
+    final networkPriced = await _priceThroughNetwork(pkgCtrl);
+    if (networkPriced != null) {
+      if (networkPriced) _showPackageOptions();
+      return;
+    }
+    pkgCtrl.route.value = 'sarri_drivers';
 
     try {
       final pkgService = PackageDeliveryService.instance;
@@ -2253,6 +2272,215 @@ class RideController extends GetxController with GetTickerProviderStateMixin, Wi
         'Pricing Unavailable',
         'Could not fetch package prices. Please try again.',
       );
+    }
+  }
+
+  void _showPackageOptions() {
+    selectedRideType.value = null;
+    currentState.value = BookingState.selectRide;
+    showDestinationSuggestions.value = false;
+    destinationSuggestions.clear();
+    animatePanelTo80Percent();
+    _ensureMapFitsRoute();
+  }
+
+  /// The state (e.g. "Lagos") a point is in, for network pricing.
+  Future<String> _stateAt(LatLng point, {String fallback = ''}) async {
+    try {
+      final details = await PlacesService.getPlaceDetailsFromCoordinates(point.latitude, point.longitude);
+      if (details != null && details.state.isNotEmpty) return _cleanStateName(details.state);
+    } catch (_) {}
+    return fallback;
+  }
+
+  static const Map<String, String> _packageCategoryNames = {
+    'bike_courier': 'Bike Courier',
+    'car_delivery': 'Car Delivery',
+    'Van_delivery': 'Van Delivery',
+  };
+  static const Map<String, IconData> _packageCategoryIcons = {
+    'bike_courier': Icons.pedal_bike,
+    'car_delivery': Icons.local_shipping,
+    'Van_delivery': Icons.fire_truck,
+  };
+
+  /// Prices the package on the partner network. Returns true when options are
+  /// ready, false when it failed (message shown), or null when Sarri Ride's own
+  /// drivers take packages (the original flow should be used).
+  Future<bool?> _priceThroughNetwork(PackageDeliveryController pkgCtrl) async {
+    try {
+      final pickupStateName = pickupState.value.isNotEmpty ? pickupState.value : await _stateAt(pickupLocation.value!, fallback: 'Lagos');
+      final destState = await _stateAt(destinationLocation.value!);
+      if (destState.isEmpty) {
+        THelperFunctions.showErrorSnackBar('Drop-off', 'Choose a drop-off address in Nigeria.');
+        return false;
+      }
+      final quotes = await PackageDeliveryService.instance.fetchNetworkQuotes(
+        pickupLat: pickupLocation.value!.latitude,
+        pickupLng: pickupLocation.value!.longitude,
+        pickupState: pickupStateName,
+        pickupAddress: pickupAddress.value.isNotEmpty ? pickupAddress.value : pickupName.value,
+        destLat: destinationLocation.value!.latitude,
+        destLng: destinationLocation.value!.longitude,
+        destState: destState,
+        destAddress: destinationAddress.value.isNotEmpty ? destinationAddress.value : destinationName.value,
+        packageType: pkgCtrl.mapPackageTypeUiToBackend(pkgCtrl.packageTypeUi.value),
+        weightKg: pkgCtrl.weightKg.value,
+      );
+      if (quotes.useSarriDrivers) return null;
+
+      pkgCtrl.route.value = 'partner_network';
+      pkgCtrl.networkOptions.clear();
+      final types = <RideType>[];
+      for (final o in quotes.options.where((o) => o.available)) {
+        final name = _packageCategoryNames[o.appCategory] ?? o.vehicleCategory;
+        pkgCtrl.networkOptions[name] = o;
+        types.add(RideType(
+          name: name,
+          price: o.price.round(),
+          eta: o.etaText,
+          icon: _packageCategoryIcons[o.appCategory] ?? Icons.local_shipping,
+          seats: 1,
+        ));
+      }
+      if (types.isEmpty) {
+        final why = quotes.options.map((o) => o.message).firstWhere((m) => m != null && m.isNotEmpty, orElse: () => null);
+        THelperFunctions.showErrorSnackBar('Not available', why ?? 'We can’t deliver this package on this route yet.');
+        return false;
+      }
+      rideTypes.assignAll(types);
+      return true;
+    } on ApiException catch (e) {
+      // An older server without the partner network: use the original flow.
+      if (e.statusCode == 404) return null;
+      THelperFunctions.showErrorSnackBar('Pricing Unavailable', e.message);
+      return false;
+    } catch (e) {
+      THelperFunctions.showErrorSnackBar('Pricing Unavailable', 'Could not fetch package prices. Please try again.');
+      return false;
+    }
+  }
+
+  /// Asks how to pay: a saved card id, '' for Paystack checkout, or null if closed.
+  Future<String?> _choosePackagePayment(double amount) async {
+    final payment = Get.isRegistered<PaymentController>() ? PaymentController.instance : Get.put(PaymentController());
+    if (payment.savedCards.isEmpty) await payment.fetchSavedCards();
+    final cards = payment.savedCards.toList();
+    return Get.bottomSheet<String>(
+      SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          decoration: BoxDecoration(
+            color: Get.isDarkMode ? TColors.dark : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Pay ₦${amount.toStringAsFixed(0)} to book', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              const Text('You pay now. If you cancel before pickup, you get it all back.', style: TextStyle(fontSize: 13, color: Colors.grey)),
+              const SizedBox(height: 12),
+              ...cards.map((c) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.credit_card),
+                    title: Text(c.displayName),
+                    subtitle: Text(c.displayDetails),
+                    onTap: () => Get.back(result: c.cardId),
+                  )),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.payments_outlined),
+                title: Text(cards.isEmpty ? 'Pay with card or bank transfer' : 'Use another card or bank transfer'),
+                onTap: () => Get.back(result: ''),
+              ),
+            ],
+          ),
+        ),
+      ),
+      isScrollControlled: true,
+    );
+  }
+
+  Future<void> _bookNetworkPackage(PackageDeliveryController pkgCtrl) async {
+    void backToOptions() {
+      currentState.value = BookingState.selectRide;
+      if (!panelController.isPanelOpen) panelController.open();
+    }
+
+    final option = pkgCtrl.networkOptions[selectedRideType.value?.name ?? ''];
+    if (option == null || option.quoteReference == null) {
+      THelperFunctions.showErrorSnackBar('Error', 'Choose a delivery option again.');
+      backToOptions();
+      return;
+    }
+    if (option.expiresAt != null && option.expiresAt!.isBefore(DateTime.now().add(const Duration(minutes: 2)))) {
+      THelperFunctions.showSnackBar('That price has expired. Getting a new one...');
+      backToOptions();
+      continueWithPackageTypes();
+      return;
+    }
+
+    backToOptions();
+    final cardId = await _choosePackagePayment(option.price);
+    if (cardId == null) return;
+
+    final service = PackageDeliveryService.instance;
+    try {
+      THelperFunctions.showSnackBar('Booking your package...');
+      final created = await service.createNetworkOrder(
+        quoteReference: option.quoteReference!,
+        pickup: {
+          'name': pickupName.value,
+          'address': pickupAddress.value.isNotEmpty ? pickupAddress.value : pickupName.value,
+        },
+        dropoff: {
+          'name': destinationName.value,
+          'address': destinationAddress.value.isNotEmpty ? destinationAddress.value : destinationName.value,
+          'contactName': pkgCtrl.receiverName.value.trim(),
+          'contactPhone': pkgCtrl.receiverPhoneNumber.value.trim(),
+          if (pkgCtrl.specialInstructions.value.trim().isNotEmpty) 'instructions': pkgCtrl.specialInstructions.value.trim(),
+        },
+        package: {
+          if (pkgCtrl.description.value.trim().isNotEmpty) 'description': pkgCtrl.description.value.trim(),
+          'weightKg': pkgCtrl.weightKg.value,
+          if (pkgCtrl.declaredValue.value > 0) 'declaredValue': pkgCtrl.declaredValue.value,
+        },
+        cardId: cardId.isEmpty ? null : cardId,
+      );
+
+      var order = created.order;
+      if (!created.paid && created.authorizationUrl != null) {
+        final result = await Get.to(() => PaystackWebViewScreen(authorizationUrl: created.authorizationUrl!));
+        order = await service.verifyNetworkPayment(order.id);
+        // Paystack can confirm a moment after the page closes.
+        if (order.status == 'awaiting_payment' && result == 'success') {
+          await Future.delayed(const Duration(seconds: 3));
+          order = await service.verifyNetworkPayment(order.id);
+        }
+      }
+
+      if (order.status == 'booked') {
+        _resetUIState();
+        THelperFunctions.showSnackBar('Package booked. We’re finding a rider.');
+        Get.to(() => PackageOrderScreen(orderId: order.id));
+        return;
+      }
+      if (order.status == 'awaiting_payment') {
+        THelperFunctions.showSnackBar('Payment not completed. Your package is not booked yet.');
+        return;
+      }
+      THelperFunctions.showErrorSnackBar('Not booked', order.bookingError ?? order.paymentFailure ?? 'The payment did not go through.');
+    } on ApiException catch (e) {
+      if (e.data['code'] == 'QUOTE_EXPIRED' || e.data['code'] == 'QUOTE_ALREADY_USED') {
+        THelperFunctions.showSnackBar('That price has expired. Getting a new one...');
+        continueWithPackageTypes();
+        return;
+      }
+      THelperFunctions.showErrorSnackBar('Not booked', e.message);
+    } catch (e) {
+      THelperFunctions.showErrorSnackBar('Not booked', 'Could not book your package. Please try again.');
     }
   }
 

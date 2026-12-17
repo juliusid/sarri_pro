@@ -192,6 +192,18 @@ class ApiConfig {
 
   // Client endpoints
   static String get clientProfileEndpoint => '$baseUrl/auth/client/profile';
+
+  // Account deletion (Google Play rule). Customers and drivers.
+  static String get clientDeleteAccountEndpoint =>
+      '$baseUrl/auth/client/delete-account';
+  static String get clientDeleteAccountCheckEndpoint =>
+      '$baseUrl/auth/client/delete-account/check';
+  static String get driverDeleteAccountEndpoint =>
+      '$baseUrl/driverAuth/driver/delete-account';
+  static String get driverDeleteAccountCheckEndpoint =>
+      '$baseUrl/driverAuth/driver/delete-account/check';
+  static const String deleteAccountWebUrl =
+      'https://sarriride.com.ng/delete-account';
   static String get updateProfilePictureEndpoint =>
       '$baseUrl/auth/client/update-profilePicture';
   static String get clientTripHistoryEndpoint =>
@@ -268,6 +280,18 @@ class ApiConfig {
   // Package Delivery Price Check
   static String get packageDeliveryPriceCheckEndpoint =>
       '$baseUrl/package_delivery/PackageDelivery-price-check';
+
+  // Packages through the logistics partner network (pay when booking)
+  static String get packageNetworkQuotesEndpoint =>
+      '$baseUrl/package_delivery/network/quotes';
+  static String get packageNetworkOrdersEndpoint =>
+      '$baseUrl/package_delivery/network/orders';
+  static String packageNetworkOrderEndpoint(String orderId) =>
+      '$baseUrl/package_delivery/network/orders/$orderId';
+  static String packageNetworkVerifyPaymentEndpoint(String orderId) =>
+      '$baseUrl/package_delivery/network/orders/$orderId/verify-payment';
+  static String packageNetworkCancelEndpoint(String orderId) =>
+      '$baseUrl/package_delivery/network/orders/$orderId/cancel';
 
   // ── Referral Endpoints ────────────────────────────────────────────────────
   /// Get or create the logged-in user's referral profile

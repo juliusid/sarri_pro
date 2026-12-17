@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import 'package:sarri_ride/features/package_delivery/models/package_delivery_model.dart';
+import 'package:sarri_ride/features/package_delivery/models/package_order_model.dart';
 import 'package:sarri_ride/features/ride/widgets/ride_selection_widget.dart';
 import 'package:sarri_ride/utils/helpers/helper_functions.dart';
 
@@ -12,6 +13,17 @@ class PackageDeliveryController extends GetxController {
   final RxString specialInstructions = ''.obs;
   final RxString receiverName = ''.obs;
   final RxString receiverPhoneNumber = ''.obs;
+  final RxString description = ''.obs; // what's in the package
+  final RxDouble declaredValue = 0.0.obs; // naira, optional
+
+  /// How the current package goes: 'partner_network' (pay when booking) or
+  /// 'sarri_drivers' (the original driver flow). Empty until priced.
+  final RxString route = ''.obs;
+
+  /// Network option behind each vehicle shown (keyed by RideType name).
+  final Map<String, PackageNetworkOption> networkOptions = {};
+
+  bool get usesNetwork => route.value == 'partner_network';
 
   /// Maps UI packageType values into backend validation values.
   /// Backend allowed values: documents, small_parcel, large_parcel, fragile,
@@ -25,6 +37,8 @@ class PackageDeliveryController extends GetxController {
         return 'food';
       case 'electronics':
         return 'electronics';
+      case 'fragile':
+        return 'fragile';
       case 'clothing':
         // Backend doesn't have "clothing" - treat it as generic "other".
         return 'other';
@@ -108,6 +122,10 @@ class PackageDeliveryController extends GetxController {
     specialInstructions.value = '';
     receiverName.value = '';
     receiverPhoneNumber.value = '';
+    description.value = '';
+    declaredValue.value = 0.0;
+    route.value = '';
+    networkOptions.clear();
   }
 }
 

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:sarri_ride/core/services/http_service.dart';
 import 'package:sarri_ride/config/api_config.dart';
 import 'package:sarri_ride/features/package_delivery/models/package_delivery_model.dart';
+import 'package:sarri_ride/features/package_delivery/models/package_order_model.dart';
 import 'package:sarri_ride/utils/helpers/helper_functions.dart';
 
 class PackageDeliveryService extends GetxService {
@@ -243,5 +244,84 @@ class PackageDeliveryService extends GetxService {
     throw Exception(
       responseData['message'] ?? 'Could not fetch package prices. Please try again.',
     );
+  }
+
+  // --- PARTNER NETWORK (pay when booking) ---
+
+  /// Prices per vehicle from the logistics partner network, or
+  /// `useSarriDrivers` when Sarri Ride's own drivers should take it.
+  Future<PackageNetworkQuotes> fetchNetworkQuotes({
+    required double pickupLat,
+    required double pickupLng,
+    required String pickupState,
+    String? pickupAddress,
+    required double destLat,
+    required double destLng,
+    required String destState,
+    String? destAddress,
+    required String packageType,
+    required double weightKg,
+  }) async {
+    final response = await _httpService.post(
+      ApiConfig.packageNetworkQuotesEndpoint,
+      body: {
+        'pickup': {'lat': pickupLat, 'lng': pickupLng, 'state': pickupState, if (pickupAddress != null) 'address': pickupAddress},
+        'dropoff': {'lat': destLat, 'lng': destLng, 'state': destState, if (destAddress != null) 'address': destAddress},
+        'packageType': packageType,
+        'weightKg': weightKg,
+      },
+    );
+    final data = _httpService.handleResponse(response);
+    return PackageNetworkQuotes.fromJson(Map<String, dynamic>.from(data['data'] as Map));
+  }
+
+  /// Book and pay. With a saved card the order is usually paid at once;
+  /// otherwise open `authorizationUrl` in the Paystack web view.
+  Future<PackageOrderCreated> createNetworkOrder({
+    required String quoteReference,
+    required Map<String, dynamic> pickup,
+    required Map<String, dynamic> dropoff,
+    required Map<String, dynamic> package,
+    String? cardId,
+  }) async {
+    final response = await _httpService.post(
+      ApiConfig.packageNetworkOrdersEndpoint,
+      body: {
+        'quoteReference': quoteReference,
+        'pickup': pickup,
+        'dropoff': dropoff,
+        'package': package,
+        if (cardId != null && cardId.isNotEmpty) 'cardId': cardId,
+      },
+    );
+    final data = _httpService.handleResponse(response);
+    return PackageOrderCreated.fromJson(Map<String, dynamic>.from(data['data'] as Map));
+  }
+
+  Future<PackageOrder> verifyNetworkPayment(String orderId) async {
+    final response = await _httpService.post(ApiConfig.packageNetworkVerifyPaymentEndpoint(orderId), body: {});
+    final data = _httpService.handleResponse(response);
+    return PackageOrder.fromJson(Map<String, dynamic>.from(data['data']['order'] as Map));
+  }
+
+  Future<PackageOrder> getNetworkOrder(String orderId) async {
+    final response = await _httpService.get(ApiConfig.packageNetworkOrderEndpoint(orderId));
+    final data = _httpService.handleResponse(response);
+    return PackageOrder.fromJson(Map<String, dynamic>.from(data['data']['order'] as Map));
+  }
+
+  Future<List<PackageOrder>> listNetworkOrders({int page = 1}) async {
+    final response = await _httpService.get('${ApiConfig.packageNetworkOrdersEndpoint}?page=$page');
+    final data = _httpService.handleResponse(response);
+    return (data['data']['orders'] as List).map((o) => PackageOrder.fromJson(Map<String, dynamic>.from(o as Map))).toList();
+  }
+
+  Future<PackageOrder> cancelNetworkOrder(String orderId, {String? reason}) async {
+    final response = await _httpService.post(
+      ApiConfig.packageNetworkCancelEndpoint(orderId),
+      body: {if (reason != null && reason.isNotEmpty) 'reason': reason},
+    );
+    final data = _httpService.handleResponse(response);
+    return PackageOrder.fromJson(Map<String, dynamic>.from(data['data']['order'] as Map));
   }
 }

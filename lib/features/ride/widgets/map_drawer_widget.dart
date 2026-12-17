@@ -10,6 +10,7 @@ import 'package:sarri_ride/features/location/services/location_service.dart';
 import 'package:sarri_ride/features/profile/screens/profile_screen.dart';
 import 'package:sarri_ride/features/ride/screens/history/ride_history_screen.dart';
 import 'package:sarri_ride/features/payment/screens/payment_methods_screen.dart';
+import 'package:sarri_ride/features/package_delivery/screens/package_orders_screen.dart';
 import 'package:sarri_ride/features/referral/screens/referral_screen.dart';
 // PRODUCTION: Sarri Points (payment wallet_screen) has no client API yet — restore import + drawer row when backend exists.
 // import 'package:sarri_ride/features/payment/screens/wallet_screen.dart';
@@ -152,6 +153,16 @@ class MapDrawerWidget extends StatelessWidget {
                   onTap: () {
                     Navigator.pop(context);
                     Get.to(() => const RideHistoryScreen());
+                  },
+                  dark: dark,
+                  textColor: textColor,
+                ),
+                _buildDrawerItem(
+                  icon: Iconsax.box,
+                  title: 'My Packages',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Get.to(() => const PackageOrdersScreen());
                   },
                   dark: dark,
                   textColor: textColor,

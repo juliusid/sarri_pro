@@ -187,7 +187,7 @@ class PackageBookingWidget extends StatelessWidget {
                     value: packageDeliveryController.packageTypeUi.value.isEmpty
                         ? null
                         : packageDeliveryController.packageTypeUi.value,
-                    items: ['Documents', 'Food', 'Electronics', 'Clothing', 'Other']
+                    items: ['Documents', 'Food', 'Electronics', 'Fragile', 'Clothing', 'Other']
                         .map((String type) => DropdownMenuItem<String>(
                               value: type,
                               child: Text(type),
@@ -248,6 +248,39 @@ class PackageBookingWidget extends StatelessWidget {
                   
                   const SizedBox(height: 16),
                   
+                  // What's inside and its value (shown to the delivery partner)
+                  TextFormField(
+                    onChanged: (String v) =>
+                        packageDeliveryController.description.value = v,
+                    decoration: InputDecoration(
+                      labelText: "What's in the package? (e.g. iPhone 15 in its box)",
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      filled: true,
+                      fillColor: dark ? TColors.darkerGrey.withOpacity(0.3) : Colors.white,
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  TextFormField(
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (String v) => packageDeliveryController.declaredValue.value =
+                        double.tryParse(v.replaceAll(',', '')) ?? 0.0,
+                    decoration: InputDecoration(
+                      labelText: 'Value of the item (₦, optional)',
+                      helperText: 'Helps if anything goes wrong with the delivery.',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      filled: true,
+                      fillColor: dark ? TColors.darkerGrey.withOpacity(0.3) : Colors.white,
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
                   // Special instructions
                   TextFormField(
                     maxLines: 3,

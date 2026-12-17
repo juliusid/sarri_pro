@@ -3,6 +3,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
+import 'package:sarri_ride/features/package_delivery/screens/package_order_screen.dart';
 import 'package:sarri_ride/config/api_config.dart';
 import 'package:sarri_ride/core/services/http_service.dart';
 import 'package:sarri_ride/features/driver/controllers/trip_management_controller.dart';
@@ -74,6 +75,12 @@ class NotificationService extends GetxService {
     // B. App is in Background -> User Taps Notification
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       print("🔔 Background Notification Tapped");
+      // Package sent through the partner network: open its tracking page.
+      final orderId = message.data['orderId'];
+      if (message.data['type'] == 'PACKAGE_ORDER_UPDATE' && orderId is String && orderId.isNotEmpty) {
+        Get.to(() => PackageOrderScreen(orderId: orderId));
+        return;
+      }
       _handleNavigationLogic(message);
     });
   }
