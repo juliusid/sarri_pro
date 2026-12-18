@@ -43,7 +43,8 @@ class ApiConfig {
   }
 
   static String get isProductionUrl {
-    if (baseUrl == 'http://143.198.181.152') {
+    if (baseUrl == 'https://apiv1.sarriride.com' ||
+        baseUrl == 'http://143.198.181.152') {
       print(
         "___________________________________________ PRODUCTION __________________________________________________________",
       );
@@ -203,7 +204,8 @@ class ApiConfig {
   static String get driverDeleteAccountCheckEndpoint =>
       '$baseUrl/driverAuth/driver/delete-account/check';
   static const String deleteAccountWebUrl =
-      'https://sarriride.com.ng/delete-account';
+      'https://sarriride.com/delete-account';
+  static const String privacyPolicyUrl = 'https://sarriride.com/privacy-policy';
   static String get updateProfilePictureEndpoint =>
       '$baseUrl/auth/client/update-profilePicture';
   static String get clientTripHistoryEndpoint =>

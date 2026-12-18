@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sarri_ride/features/settings/screens/privacy_policy_screen.dart';
 import 'package:sarri_ride/utils/constants/colors.dart';
 import 'package:sarri_ride/utils/constants/sizes.dart';
 import 'package:sarri_ride/utils/helpers/helper_functions.dart';
@@ -440,7 +441,7 @@ class AboutScreen extends StatelessWidget {
             'Privacy Policy',
             'Learn how we protect your data',
             Iconsax.security_safe,
-            () => Get.toNamed('/privacy-policy'),
+            () => Get.to(() => const PrivacyPolicyScreen()),
             context,
           ),
 

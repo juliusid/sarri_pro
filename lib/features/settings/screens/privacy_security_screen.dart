@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sarri_ride/features/settings/screens/privacy_policy_screen.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:sarri_ride/features/settings/services/account_deletion.dart';
 import 'package:sarri_ride/utils/constants/colors.dart';
@@ -320,7 +321,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
             'Learn how we use your data',
             Iconsax.document_text,
             TColors.primary,
-            () => Get.toNamed('/privacy-policy'),
+            () => Get.to(() => const PrivacyPolicyScreen()),
             context,
           ),
           
