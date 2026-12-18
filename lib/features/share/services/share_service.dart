@@ -29,7 +29,7 @@ class ShareService extends GetxService {
 
       if (responseData['status'] == 'success' && responseData['data'] != null) {
         // Return the universal Vercel link directly from the backend
-        return responseData['data']['shareUrl'] ?? 'https://sarri-r-ide.vercel.app/share/${responseData['data']['shareToken']}';
+        return responseData['data']['shareUrl'] ?? '${ApiConfig.shareWebBaseUrl}/${responseData['data']['shareToken']}';
       }
       return null;
     } catch (e) {

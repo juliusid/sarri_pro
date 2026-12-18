@@ -206,6 +206,8 @@ class ApiConfig {
   static const String deleteAccountWebUrl =
       'https://sarriride.com/delete-account';
   static const String privacyPolicyUrl = 'https://sarriride.com/privacy-policy';
+  // Live trip sharing page (sarri-landing /share). Opens the app if installed.
+  static const String shareWebBaseUrl = 'https://sarriride.com/share';
   static String get updateProfilePictureEndpoint =>
       '$baseUrl/auth/client/update-profilePicture';
   static String get clientTripHistoryEndpoint =>

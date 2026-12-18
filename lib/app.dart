@@ -58,7 +58,7 @@ class _MyAppState extends State<App> {
 
   void _handleDeepLink(Uri uri) {
     print('Deep Link Received: $uri');
-    // Example: https://sarri-r-ide.vercel.app/share/xyz123
+    // Example: https://sarriride.com/share/xyz123
     if (uri.pathSegments.isNotEmpty && uri.pathSegments.first == 'share') {
       if (uri.pathSegments.length > 1) {
         final shareToken = uri.pathSegments[1];
