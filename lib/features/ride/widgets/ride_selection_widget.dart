@@ -188,12 +188,16 @@ class RideSelectionWidget extends StatelessWidget {
                                   children: [
                                     Row(
                                       children: [
-                                        Text(
-                                          rideType.displayName,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
-                                            color: rideType.isActive ? textColor : subtitleColor,
+                                        Flexible(
+                                          child: Text(
+                                            rideType.displayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                              color: rideType.isActive ? textColor : subtitleColor,
+                                            ),
                                           ),
                                         ),
                                         if (!rideType.isActive)

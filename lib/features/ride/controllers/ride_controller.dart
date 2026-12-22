@@ -28,6 +28,7 @@ import 'package:sarri_ride/features/ride/widgets/pickup_location_modal.dart';
 import 'package:sarri_ride/features/ride/widgets/no_drivers_available_widget.dart';
 import 'package:sarri_ride/features/package_delivery/controllers/package_delivery_controller.dart';
 import 'package:sarri_ride/features/package_delivery/services/package_delivery_service.dart';
+import 'package:sarri_ride/features/package_delivery/models/package_order_model.dart';
 import 'package:sarri_ride/features/package_delivery/screens/package_order_screen.dart';
 import 'package:sarri_ride/features/payment/screens/paystack_webview_screen.dart';
 import 'package:sarri_ride/features/ride/controllers/drawer_controller.dart';
@@ -2332,8 +2333,19 @@ class RideController extends GetxController with GetTickerProviderStateMixin, Wi
       pkgCtrl.route.value = 'partner_network';
       pkgCtrl.networkOptions.clear();
       final types = <RideType>[];
+      // Each vehicle at its normal speed, followed by any slower-and-cheaper
+      // (Economy) or faster (Express) option the partner offers on this route.
+      final ordered = <PackageNetworkOption>[];
       for (final o in quotes.options.where((o) => o.available)) {
-        final name = _packageCategoryNames[o.appCategory] ?? o.vehicleCategory;
+        ordered.add(o);
+        ordered.addAll(quotes.moreOptions.where((m) => m.available && m.vehicleCategory == o.vehicleCategory));
+      }
+      // A vehicle offered only at another speed.
+      ordered.addAll(quotes.moreOptions.where((m) => m.available && !ordered.contains(m)));
+      for (final o in ordered) {
+        final vehicle = _packageCategoryNames[o.appCategory] ?? o.vehicleCategory;
+        final speed = packageSpeedLabel(o.serviceLevel);
+        final name = speed.isEmpty ? vehicle : '$vehicle · $speed';
         pkgCtrl.networkOptions[name] = o;
         types.add(RideType(
           name: name,

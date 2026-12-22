@@ -216,6 +216,8 @@ class _PackageOrderScreenState extends State<PackageOrderScreen> {
         _row('To', o.dropoff.label),
         if (o.dropoff.contactName != null) _row('Receiver', '${o.dropoff.contactName} · ${o.dropoff.contactPhone ?? ''}'),
         if (o.description != null) _row('Package', o.description!),
+        if (packageSpeedLabel(o.serviceLevel).isNotEmpty)
+          _row('Speed', o.serviceLevel == 'economy' ? 'Economy (slower, cheaper)' : packageSpeedLabel(o.serviceLevel)),
         if (o.declaredValue != null) _row('Value', '₦${o.declaredValue!.toStringAsFixed(0)}'),
         _row(o.status == 'booked' ? 'Paid' : 'Price', '₦${o.amount.toStringAsFixed(0)}'),
       ]));

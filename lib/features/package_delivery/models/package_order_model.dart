@@ -9,6 +9,8 @@ Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) 
 class PackageNetworkOption {
   final String vehicleCategory; // bike | car | van
   final String appCategory; // bike_courier | car_delivery | Van_delivery
+  /// standard (the partner's normal service), economy (slower, cheaper) or express (faster).
+  final String serviceLevel;
   final bool available;
   final String? quoteReference;
   final double price;
@@ -19,6 +21,7 @@ class PackageNetworkOption {
   PackageNetworkOption({
     required this.vehicleCategory,
     required this.appCategory,
+    this.serviceLevel = 'standard',
     required this.available,
     this.quoteReference,
     this.price = 0,
@@ -30,6 +33,7 @@ class PackageNetworkOption {
   factory PackageNetworkOption.fromJson(Map<String, dynamic> j) => PackageNetworkOption(
         vehicleCategory: '${j['vehicleCategory'] ?? ''}',
         appCategory: '${j['appCategory'] ?? ''}',
+        serviceLevel: '${j['serviceLevel'] ?? 'standard'}',
         available: j['available'] == true,
         quoteReference: j['quoteReference'] as String?,
         price: _num(j['price']),
@@ -49,19 +53,27 @@ class PackageNetworkOption {
   }
 }
 
+/// Words for a delivery speed, e.g. "Economy". Empty for standard.
+String packageSpeedLabel(String serviceLevel) => const {'economy': 'Economy', 'express': 'Express'}[serviceLevel] ?? '';
+
 /// Result of POST /network/quotes.
 class PackageNetworkQuotes {
   /// 'partner_network' or 'sarri_drivers' (use the original driver flow).
   final String route;
+  /// One per vehicle at the normal (standard) speed.
   final List<PackageNetworkOption> options;
+  /// Other speeds offered on this route: economy (slower, cheaper) and
+  /// express (faster). Only priced options are sent.
+  final List<PackageNetworkOption> moreOptions;
 
-  PackageNetworkQuotes({required this.route, required this.options});
+  PackageNetworkQuotes({required this.route, required this.options, this.moreOptions = const []});
 
   bool get useSarriDrivers => route == 'sarri_drivers';
 
   factory PackageNetworkQuotes.fromJson(Map<String, dynamic> j) => PackageNetworkQuotes(
         route: '${j['route'] ?? 'partner_network'}',
         options: (j['options'] as List? ?? []).map((o) => PackageNetworkOption.fromJson(_map(o))).toList(),
+        moreOptions: (j['moreOptions'] as List? ?? []).map((o) => PackageNetworkOption.fromJson(_map(o))).toList(),
       );
 }
 
@@ -179,6 +191,7 @@ class PackageOrder {
   final double amount;
   final String vehicleCategory;
   final String appCategory;
+  final String serviceLevel;
   final double? estimatedHours;
   final PackageOrderPlace pickup;
   final PackageOrderPlace dropoff;
@@ -198,6 +211,7 @@ class PackageOrder {
     required this.amount,
     required this.vehicleCategory,
     required this.appCategory,
+    this.serviceLevel = 'standard',
     this.estimatedHours,
     required this.pickup,
     required this.dropoff,
@@ -221,6 +235,7 @@ class PackageOrder {
       amount: _num(j['amount']),
       vehicleCategory: '${j['vehicleCategory'] ?? ''}',
       appCategory: '${j['appCategory'] ?? ''}',
+      serviceLevel: '${j['serviceLevel'] ?? 'standard'}',
       estimatedHours: j['estimatedHours'] == null ? null : _num(j['estimatedHours']),
       pickup: PackageOrderPlace.fromJson(_map(j['pickup'])),
       dropoff: PackageOrderPlace.fromJson(_map(j['dropoff'])),
